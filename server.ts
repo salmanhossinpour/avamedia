@@ -1,6 +1,10 @@
 import 'dotenv/config';
 import { spawn } from 'child_process';
+import type { ChildProcess } from 'child_process';
+import crypto from 'crypto';
 import express from 'express';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
@@ -31,6 +35,7 @@ try {
 const ALLOWED_STREAM_SUFFIXES = [
   'dlserver8080.info',
   'dlserver9090.info',
+  'dl150m.info',
   'cdnzo.com',
 ];
 
@@ -162,7 +167,7 @@ app.use('/api', (req, res, next) => {
       res.setHeader('Vary', 'Origin');
     }
   }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
   res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length, X-Ava-Stream-Mode');
   if (req.method === 'OPTIONS') {
@@ -513,6 +518,248 @@ app.get('/api/ccloud/stream', async (req: Request, res: Response) => {
       res.end();
     }
   }
+});
+
+// Revayato-style HLS remux session manager (FFmpeg -> index.m3u8 + .ts + extracted .vtt subtitle)
+interface HlsSession {
+  id: string;
+  dir: string;
+  sourceUrl: string;
+  proc: ChildProcess | null;
+  lastAccess: number;
+  failed: boolean;
+}
+
+const HLS_ROOT = path.join(os.tmpdir(), 'ava-hls-sessions');
+const hlsSessions = new Map<string, HlsSession>();
+const MAX_HLS_SESSIONS = 4;
+const HLS_IDLE_MS = 120_000;
+
+function cleanupHlsSession(id: string): void {
+  const session = hlsSessions.get(id);
+  if (!session) return;
+  hlsSessions.delete(id);
+  try {
+    if (session.proc && !session.proc.killed) session.proc.kill('SIGKILL');
+  } catch {
+    // Ignore kill errors
+  }
+  try {
+    fs.rmSync(session.dir, { recursive: true, force: true });
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, session] of hlsSessions.entries()) {
+    if (now - session.lastAccess > HLS_IDLE_MS) {
+      cleanupHlsSession(id);
+    }
+  }
+}, 30_000).unref();
+
+app.use('/api/stream', express.json({ limit: '16kb' }));
+
+app.post('/api/stream/open', async (req: Request, res: Response) => {
+  const rawUrl = String((req.body as { url?: string } | undefined)?.url || '').trim();
+  const parsedUrl = isAllowedStreamUrl(rawUrl);
+  if (!parsedUrl) {
+    res.status(403).json({
+      ok: false,
+      code: 'DISALLOWED_HOST',
+      error: 'دامنه این لینک ویدیویی در لیست مجاز سرور قرار ندارد.',
+    });
+    return;
+  }
+
+  const userAgent =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36';
+
+  // Fast reachability probe before spawning FFmpeg (fails cleanly in <4.5s on non-Iranian servers)
+  const probeCtrl = new AbortController();
+  const probeTimer = setTimeout(() => probeCtrl.abort(), 4_500);
+  try {
+    const probe = await fetch(parsedUrl.toString(), {
+      method: 'GET',
+      signal: probeCtrl.signal,
+      headers: { Range: 'bytes=0-1', 'User-Agent': userAgent },
+    });
+    if (!probe.ok && probe.status !== 206) {
+      res.status(502).json({
+        ok: false,
+        code: 'UPSTREAM_ERROR',
+        error: `سرور فایل پاسخ نامعتبر داد (${probe.status}).`,
+      });
+      return;
+    }
+    probeCtrl.abort();
+  } catch {
+    res.status(504).json({
+      ok: false,
+      code: 'UPSTREAM_UNREACHABLE',
+      error: 'سرورهای پخش فقط به آی‌پی ایران پاسخ می‌دهند یا ارتباط موقتاً تایم‌اوت شد.',
+    });
+    return;
+  } finally {
+    clearTimeout(probeTimer);
+  }
+
+  // Reuse an active session for the exact same URL if available
+  for (const existing of hlsSessions.values()) {
+    if (existing.sourceUrl === parsedUrl.toString() && !existing.failed) {
+      existing.lastAccess = Date.now();
+      const subReady = fs.existsSync(path.join(existing.dir, 'sub0.vtt'));
+      res.json({
+        ok: true,
+        id: existing.id,
+        playlistUrl: `/api/stream/${existing.id}/index.m3u8`,
+        subtitleUrl: subReady ? `/api/stream/${existing.id}/sub0.vtt` : null,
+      });
+      return;
+    }
+  }
+
+  // Evict oldest session if at cap
+  if (hlsSessions.size >= MAX_HLS_SESSIONS) {
+    const oldest = [...hlsSessions.values()].sort((a, b) => a.lastAccess - b.lastAccess)[0];
+    if (oldest) cleanupHlsSession(oldest.id);
+  }
+
+  const id = crypto.randomBytes(8).toString('hex');
+  const dir = path.join(HLS_ROOT, id);
+  fs.mkdirSync(dir, { recursive: true });
+  const playlistPath = path.join(dir, 'index.m3u8');
+  const segPattern = path.join(dir, 'seg_%04d.ts');
+  const subPath = path.join(dir, 'sub0.vtt');
+
+  const ffmpegArgs = [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-user_agent',
+    userAgent,
+    '-reconnect',
+    '1',
+    '-reconnect_streamed',
+    '1',
+    '-reconnect_delay_max',
+    '4',
+    '-i',
+    parsedUrl.toString(),
+    // Main HLS output (copy video for instant start, transcode AC3/EAC3 audio -> stereo AAC)
+    '-map',
+    '0:v:0',
+    '-map',
+    '0:a:0?',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-ac',
+    '2',
+    '-b:a',
+    '128k',
+    '-f',
+    'hls',
+    '-hls_time',
+    '4',
+    '-hls_list_size',
+    '0',
+    '-hls_playlist_type',
+    'event',
+    '-hls_segment_filename',
+    segPattern,
+    playlistPath,
+    // Extract first embedded text subtitle track into WebVTT when available
+    '-map',
+    '0:s:0?',
+    '-c:s',
+    'webvtt',
+    subPath,
+  ];
+
+  const proc = spawn('ffmpeg', ffmpegArgs);
+  const session: HlsSession = {
+    id,
+    dir,
+    sourceUrl: parsedUrl.toString(),
+    proc,
+    lastAccess: Date.now(),
+    failed: false,
+  };
+  hlsSessions.set(id, session);
+
+  proc.on('error', () => {
+    session.failed = true;
+  });
+  proc.on('exit', (code) => {
+    if (code && code !== 0 && !fs.existsSync(playlistPath)) {
+      session.failed = true;
+    }
+  });
+
+  // Wait up to 10s for first HLS segment/manifest to appear
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    if (session.failed) break;
+    if (fs.existsSync(playlistPath)) {
+      const content = fs.readFileSync(playlistPath, 'utf8');
+      if (content.includes('.ts')) break;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+
+  if (session.failed || !fs.existsSync(playlistPath)) {
+    cleanupHlsSession(id);
+    res.status(502).json({
+      ok: false,
+      code: 'REMUX_FAILED',
+      error: 'آماده‌سازی استریم HLS ناموفق بود.',
+    });
+    return;
+  }
+
+  const subReady = fs.existsSync(subPath) && fs.statSync(subPath).size > 16;
+  res.json({
+    ok: true,
+    id,
+    playlistUrl: `/api/stream/${id}/index.m3u8`,
+    subtitleUrl: subReady ? `/api/stream/${id}/sub0.vtt` : null,
+  });
+});
+
+app.get('/api/stream/:id/:file', (req: Request, res: Response) => {
+  const id = String(req.params.id || '');
+  const file = String(req.params.file || '');
+  if (!/^[a-f0-9]{16}$/.test(id) || !/^[a-zA-Z0-9_-]+\.(m3u8|ts|vtt)$/.test(file)) {
+    res.status(400).end();
+    return;
+  }
+  const session = hlsSessions.get(id);
+  if (!session) {
+    res.status(404).end();
+    return;
+  }
+  session.lastAccess = Date.now();
+  const fullPath = path.join(session.dir, file);
+  const resolved = path.resolve(fullPath);
+  if (!resolved.startsWith(path.resolve(session.dir) + path.sep) || !fs.existsSync(resolved)) {
+    res.status(404).end();
+    return;
+  }
+  if (file.endsWith('.m3u8')) {
+    res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+    res.setHeader('Cache-Control', 'no-store');
+  } else if (file.endsWith('.ts')) {
+    res.setHeader('Content-Type', 'video/mp2t');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+  } else {
+    res.setHeader('Content-Type', 'text/vtt; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+  }
+  fs.createReadStream(resolved).pipe(res);
 });
 
 async function startServer(): Promise<void> {

@@ -52,6 +52,7 @@ const ACCENT_HEX: Record<AccentColor, string> = {
 const PROXYABLE_HOST_SUFFIXES = [
   'dlserver8080.info',
   'dlserver9090.info',
+  'dl150m.info',
   'cdnzo.com',
   'server-hi-speed-iran.info',
   'hostinnegar.com',
@@ -305,6 +306,7 @@ export function VideoPlayerModal({
   const [forceDirectMovi, setForceDirectMovi] = useState(false);
   const [isProbing, setIsProbing] = useState(false);
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
+  const [remuxSubUrl, setRemuxSubUrl] = useState<string | null>(null);
   const [errorState, setErrorState] = useState<PlayerErrorState | null>(null);
   const [retryToken, setRetryToken] = useState(0);
   const [subBlobTracks, setSubBlobTracks] = useState<
@@ -342,6 +344,7 @@ export function VideoPlayerModal({
     setOpenMenu('none');
     setErrorState(null);
     setResolvedUrl(null);
+    setRemuxSubUrl(null);
     lastSavedSecRef.current = -1;
   }, [target, settings.defaultQuality]);
 
@@ -390,39 +393,50 @@ export function VideoPlayerModal({
     const proxyable = isProxyableCCloudUrl(rawUrl) && !isHlsUrl(rawUrl);
 
     setErrorState(null);
+    setRemuxSubUrl(null);
 
     if (!forceDirectMovi && proxyable) {
       if (canUseServerProxy) {
         setIsProbing(true);
         setResolvedUrl(null);
-        fetch(apiUrl(`/api/ccloud/stream-probe?url=${encodeURIComponent(rawUrl)}`), {
+        fetch(apiUrl('/api/stream/open'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: rawUrl }),
           signal: controller.signal,
         })
           .then(async (res) => {
             if (cancelled) return;
-            const data = (await res.json()) as { reachable?: boolean };
+            const data = (await res.json().catch(() => ({}))) as {
+              ok?: boolean;
+              playlistUrl?: string;
+              subtitleUrl?: string | null;
+              error?: string;
+            };
             setIsProbing(false);
-            if (!data.reachable) {
+            if (!res.ok || !data.ok || !data.playlistUrl) {
               setErrorState({
                 kind: 'geo-blocked',
-                title: 'سرور ویدیو از این سرور ابری در دسترس نیست',
+                title: 'پخش آنلاین فقط با آی‌پی ایران',
                 message:
-                  'این فایل روی سرور داخلی ایران (HTTP/MKV) قرار دارد. می‌توانید با IDM دانلود کنید و سپس همان فایل MKV را با دکمه زیر مستقیم در پلیر متن‌باز Movi (با زیرنویس فارسی و صدای AC3) پخش کنید، یا در VLC/PotPlayer باز نمایید.',
+                  data.error ||
+                  'سرورهای پخش فقط به سرورها و کاربران داخل ایران پاسخ می‌دهند. مثل روایتو، برای تبدیل زنده MKV به HLS داخل مرورگر باید سرور میزبان آی‌پی ایران داشته باشد.',
                 canRetry: true,
                 canTrySoftware: false,
               });
               return;
             }
-            setResolvedUrl(apiUrl(`/api/ccloud/stream?url=${encodeURIComponent(rawUrl)}&mode=auto`));
+            setResolvedUrl(apiUrl(data.playlistUrl));
+            setRemuxSubUrl(data.subtitleUrl ? apiUrl(data.subtitleUrl) : null);
           })
           .catch((err: unknown) => {
             if (cancelled || (err as Error)?.name === 'AbortError') return;
             setIsProbing(false);
             setErrorState({
               kind: 'geo-blocked',
-              title: 'ارتباط با سرور پراکسی برقرار نشد',
+              title: 'پخش آنلاین فقط با آی‌پی ایران',
               message:
-                'می‌توانید فایل را با دکمه‌های زیر دانلود یا در VLC/PotPlayer پخش کنید، یا فایل دانلودشده را مستقیماً در پلیر Movi باز نمایید.',
+                'ارتباط با سرور تبدیل HLS برقرار نشد. می‌توانید با دکمه‌های زیر فایل را در VLC / PotPlayer پخش کنید یا با IDM دانلود کرده و مستقیم داخل پلیر Movi باز نمایید.',
               canRetry: true,
               canTrySoftware: false,
             });
@@ -438,9 +452,9 @@ export function VideoPlayerModal({
         setResolvedUrl(null);
         setErrorState({
           kind: 'mixed-content',
-          title: 'مرورگر روی GitHub Pages لینک‌های HTTP را مسدود می‌کند',
+          title: 'برای پخش مستقیم به سرور HLS یا فایل محلی نیاز است',
           message:
-            'سایت روی HTTPS اجرا می‌شود و فایل‌های ویدیویی روی HTTP هستند، بنابراین همه مرورگرها درخواست مستقیم را به‌طور خودکار مسدود می‌کنند. با یک کلیک فایل را در VLC / PotPlayer / MX Player باز کنید یا با IDM دانلود کرده و مستقیماً داخل پلیر متن‌باز Movi (با پشتیبانی کامل MKV، صدای AC3 و زیرنویس چسبیده فارسی) تماشا کنید.',
+            'این نسخه روی GitHub Pages (HTTPS) اجرا می‌شود اما لینک‌های ویدیویی HTTP هستند؛ مرورگرها درخواست مستقیم HTTPS → HTTP را مسدود می‌کنند. می‌توانید با یک کلیک در VLC / PotPlayer باز کنید یا با IDM دانلود کرده و مستقیم در پلیر Movi (با زیرنویس فارسی و صدای AC3) تماشا نمایید.',
           canRetry: false,
           canTrySoftware: false,
         });
@@ -802,7 +816,16 @@ export function VideoPlayerModal({
             subtitleColor={settings.subtitle.textColor}
             subtitleBg={settings.subtitle.backgroundOpacity / 100}
             subtitleEdge={subtitleEdge}
-            tracks={localFile ? [] : subBlobTracks}
+            tracks={
+              localFile
+                ? []
+                : remuxSubUrl
+                  ? [
+                      { id: 'remux-sub-0', label: 'زیرنویس چسبیده فارسی', lang: 'fa', url: remuxSubUrl },
+                      ...subBlobTracks,
+                    ]
+                  : subBlobTracks
+            }
             onTimeUpdate={handleTimeUpdate}
             onPause={handlePause}
             onEnded={handleEnded}
@@ -813,96 +836,64 @@ export function VideoPlayerModal({
         {/* Probing indicator (only when server proxy exists) */}
         {isProbing && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#050506]">
-            <Loader2 className="h-10 w-10 animate-spin text-amber-400" aria-label="در حال آماده‌سازی" />
+            <Loader2 className="h-10 w-10 animate-spin text-emerald-400" aria-label="در حال آماده‌سازی" />
             <p className="text-xs font-medium text-zinc-300">
-              در حال آماده‌سازی پلیر متن‌باز Movi و بررسی دسترسی سرور...
+              در حال آماده‌سازی استریم HLS و استخراج زیرنویس فارسی...
             </p>
           </div>
         )}
 
-        {/* Honest fallback / Mixed-Content / Local MKV drop-in panel */}
+        {/* Revayato-inspired Iran-IP / HLS guidance & local MKV drop-in panel */}
         {!isProbing && errorState && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#070709] p-5 text-center sm:p-8">
-            <div className="w-full max-w-3xl rounded-2xl border border-white/[0.09] bg-[#0D0E12] p-6 shadow-2xl sm:p-8">
-              <h3 className="text-base font-bold leading-7 text-white sm:text-lg">
-                {errorState.title}
-              </h3>
-              <p className="mx-auto mt-2 max-w-2xl text-xs leading-6 text-zinc-400 sm:text-[13px]">
-                {errorState.message}
-              </p>
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#090B0C] p-5 sm:p-8">
+            <div className="w-full max-w-xl rounded-2xl border border-white/[0.09] bg-[#111516] p-6 text-right shadow-2xl sm:p-7">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300">
+                  <Globe className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-extrabold leading-7 text-white sm:text-lg">
+                    {errorState.title}
+                  </h3>
+                  <p className="mt-1 text-xs leading-6 text-zinc-400">
+                    {errorState.message}
+                  </p>
+                </div>
+              </div>
 
-              {/* Primary actions: Open in external open-source player OR download & drop into Movi */}
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              {/* Clean numbered steps (inspired by revayato.com) */}
+              <div className="mt-5 space-y-2.5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 text-xs text-zinc-200">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-[11px] font-bold text-[#081310]">
+                    ۱
+                  </span>
+                  <span>برای پخش مستقیم، وی‌پی‌ان را خاموش کنید یا روی ایران بگذارید و از VLC / PotPlayer استفاده نمایید.</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-[11px] font-bold text-[#081310]">
+                    ۲
+                  </span>
+                  <span>برای پخش با زیرنویس چسبیده فارسی و صدای AC3 داخل مرورگر، فایل MKV را دانلود کرده و با دکمه زیر یا Drag &amp; Drop باز کنید.</span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-300 text-[11px] font-bold text-[#081310]">
+                    ۳
+                  </span>
+                  <span>اگر می‌خواهید مثل روایتو پخش آنلاین مستقیم HLS داشته باشید، پروژه را با Docker روی یک سرور ایران اجرا کنید.</span>
+                </div>
+              </div>
+
+              {/* Primary CTAs */}
+              <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-5 text-xs font-bold text-black transition-colors hover:bg-zinc-200 sm:text-sm"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#A7E9CF] px-4 text-xs font-extrabold text-[#061813] transition-colors hover:bg-[#baf0db] sm:text-sm"
                 >
                   <FolderOpen className="h-4 w-4" aria-hidden="true" />
                   <span>پخش فایل MKV در Movi</span>
                 </button>
-
-                {activeSource && (
-                  <>
-                    <a
-                      href={buildExternalPlayerLink(activeSource.url, 'vlc')}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12] sm:text-sm"
-                    >
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      <span>پخش در VLC</span>
-                    </a>
-                    <a
-                      href={buildExternalPlayerLink(activeSource.url, 'potplayer')}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12] sm:text-sm"
-                    >
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                      <span>PotPlayer</span>
-                    </a>
-                    <a
-                      href={activeSource.url}
-                      download
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-4 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12] sm:text-sm"
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      <span>دانلود مستقیم</span>
-                    </a>
-                  </>
-                )}
-              </div>
-
-              {/* Secondary utilities */}
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.07] pt-4">
-                {activeSource && (
-                  <>
-                    <a
-                      href={activeSource.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white"
-                    >
-                      <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>باز کردن مستقیم</span>
-                    </a>
-                    <a
-                      href={buildExternalPlayerLink(activeSource.url, 'mxplayer')}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white"
-                    >
-                      <span>MX Player</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleCopyStream}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white"
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>کپی لینک</span>
-                    </button>
-                  </>
-                )}
-
-                {!localFile && activeSource && !forceDirectMovi && (
+                {!localFile && activeSource && !forceDirectMovi ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -910,42 +901,79 @@ export function VideoPlayerModal({
                       setForceDirectMovi(true);
                       setRetryToken((t) => t + 1);
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-amber-400 hover:bg-amber-500/10"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition-colors hover:bg-white/[0.1] sm:text-sm"
                   >
-                    <span>تلاش پخش آنلاین با Movi</span>
+                    <span>بستن و به‌هرحال امتحان می‌کنم</span>
                   </button>
-                )}
-
-                {errorState.canTrySoftware && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorState(null);
-                      playerRef.current?.enableSoftwareDecoding?.();
-                    }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-amber-400 hover:bg-amber-500/10"
-                  >
-                    <span>تلاش با دیکد نرم‌افزاری</span>
-                  </button>
-                )}
-
-                {(errorState.canRetry || forceDirectMovi) && (
+                ) : (
                   <button
                     type="button"
                     onClick={() => {
                       setErrorState(null);
                       setRetryToken((t) => t + 1);
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-white transition-colors hover:bg-white/[0.1] sm:text-sm"
                   >
-                    <span>تلاش مجدد</span>
+                    <span>تلاش دوباره</span>
                   </button>
                 )}
               </div>
 
-              <p className="mt-4 text-[11px] text-zinc-500">
-                می‌توانید فایل MKV دانلودشده را مستقیم با Drag &amp; Drop داخل همین پنجره رها کنید تا با زیرنویس چسبیده و تمام ترک‌های صوتی پخش شود.
-              </p>
+              {/* External open-source players & download bar */}
+              {activeSource && (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.07] pt-4">
+                  <a
+                    href={buildExternalPlayerLink(activeSource.url, 'vlc')}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-semibold text-zinc-100 hover:bg-white/[0.1]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>VLC</span>
+                  </a>
+                  <a
+                    href={buildExternalPlayerLink(activeSource.url, 'potplayer')}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-semibold text-zinc-100 hover:bg-white/[0.1]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>PotPlayer</span>
+                  </a>
+                  <a
+                    href={buildExternalPlayerLink(activeSource.url, 'mxplayer')}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-semibold text-zinc-100 hover:bg-white/[0.1]"
+                  >
+                    <span>MX Player</span>
+                  </a>
+                  <a
+                    href={activeSource.url}
+                    download
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-semibold text-zinc-100 hover:bg-white/[0.1]"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>دانلود مستقیم</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyStream}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>کپی لینک</span>
+                  </button>
+                  {errorState.canTrySoftware && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorState(null);
+                        playerRef.current?.enableSoftwareDecoding?.();
+                      }}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-amber-400 hover:bg-amber-500/10"
+                    >
+                      <span>دیکد نرم‌افزاری</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
