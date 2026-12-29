@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, Play, RotateCw } from 'lucide-react';
 import { INITIAL_CATALOG } from './data/catalog';
+import { isStaticOnlyHost } from './config/api';
 import { fetchCCloudMovies, fetchCCloudSeries } from './services/ccloudApi';
 import { CatalogSection } from './components/CatalogSection';
 import { DetailsView } from './components/DetailsView';
@@ -65,6 +66,7 @@ export default function App() {
   const [isLoadingLive, setIsLoadingLive] = useState(true);
   const [isLoadingMoreMovies, setIsLoadingMoreMovies] = useState(false);
   const [isLoadingMoreSeries, setIsLoadingMoreSeries] = useState(false);
+  const [hasLiveApi, setHasLiveApi] = useState(false);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveReloadToken, setLiveReloadToken] = useState(0);
 
@@ -76,33 +78,84 @@ export default function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Fetch initial live catalog from CCloud proxy on mount / retry
+  // Fetch live catalog from API proxy, or load static snapshot on GitHub Pages (zero 404s)
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
 
+    const loadStaticSnapshot = async (): Promise<boolean> => {
+      try {
+        const res = await fetch('./data/ccloud-snapshot.json', { signal: controller.signal });
+        if (!res.ok) return false;
+        const snap = (await res.json()) as {
+          movies?: MediaItem[];
+          series?: MediaItem[];
+        };
+        const snapMovies = Array.isArray(snap?.movies) ? snap.movies : [];
+        const snapSeries = Array.isArray(snap?.series) ? snap.series : [];
+        if (snapMovies.length === 0 && snapSeries.length === 0) return false;
+        if (!active) return true;
+        setLiveMovies(snapMovies);
+        setLiveSeries(snapSeries);
+        setMoviePage(0);
+        setSeriesPage(0);
+        setHasMoreMovies(false);
+        setHasMoreSeries(false);
+        setHasLiveApi(false);
+        return true;
+      } catch (err: unknown) {
+        if ((err as Error)?.name === 'AbortError') return true;
+        return false;
+      }
+    };
+
     setIsLoadingLive(true);
     setLiveError(null);
+
+    if (isStaticOnlyHost()) {
+      loadStaticSnapshot()
+        .then((ok) => {
+          if (!active) return;
+          if (!ok) {
+            setLiveError('بارگذاری آرشیو آماده ناموفق بود؛ نسخه پیش‌فرض نمایش داده می‌شود.');
+          }
+        })
+        .finally(() => {
+          if (active) setIsLoadingLive(false);
+        });
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
 
     Promise.all([
       fetchCCloudMovies({ page: 0, signal: controller.signal }),
       fetchCCloudSeries({ page: 0, signal: controller.signal }),
     ])
-      .then(([movies, series]) => {
+      .then(async ([movies, series]) => {
         if (!active) return;
+        if (movies.length === 0 && series.length === 0) {
+          const usedSnap = await loadStaticSnapshot();
+          if (!usedSnap && active) {
+            setLiveError('پاسخی از سرور آرشیو دریافت نشد؛ نسخه آفلاین نمایش داده می‌شود.');
+          }
+          return;
+        }
         setLiveMovies(movies);
         setLiveSeries(series);
         setMoviePage(0);
         setSeriesPage(0);
         setHasMoreMovies(movies.length >= 20);
         setHasMoreSeries(series.length >= 20);
-        if (movies.length === 0 && series.length === 0) {
-          setLiveError('پاسخی از سرور آرشیو دریافت نشد؛ نسخه آفلاین نمایش داده می‌شود.');
-        }
+        setHasLiveApi(true);
       })
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
         if (!active || (err as Error)?.name === 'AbortError') return;
-        setLiveError('اتصال به آرشیو زنده برقرار نشد؛ آرشیو پیش‌فرض نمایش داده می‌شود.');
+        const usedSnap = await loadStaticSnapshot();
+        if (!usedSnap && active) {
+          setLiveError('اتصال به آرشیو زنده برقرار نشد؛ آرشیو پیش‌فرض نمایش داده می‌شود.');
+        }
       })
       .finally(() => {
         if (active) setIsLoadingLive(false);
@@ -208,7 +261,7 @@ export default function App() {
   );
 
   const handleLoadMoreMovies = useCallback(async () => {
-    if (isLoadingMoreMovies) return;
+    if (!hasLiveApi || isLoadingMoreMovies) return;
     setIsLoadingMoreMovies(true);
     try {
       const nextPage = moviePage + 1;
@@ -227,10 +280,10 @@ export default function App() {
     } finally {
       setIsLoadingMoreMovies(false);
     }
-  }, [isLoadingMoreMovies, moviePage, notify]);
+  }, [hasLiveApi, isLoadingMoreMovies, moviePage, notify]);
 
   const handleLoadMoreSeries = useCallback(async () => {
-    if (isLoadingMoreSeries) return;
+    if (!hasLiveApi || isLoadingMoreSeries) return;
     setIsLoadingMoreSeries(true);
     try {
       const nextPage = seriesPage + 1;
@@ -249,7 +302,7 @@ export default function App() {
     } finally {
       setIsLoadingMoreSeries(false);
     }
-  }, [isLoadingMoreSeries, seriesPage, notify]);
+  }, [hasLiveApi, isLoadingMoreSeries, seriesPage, notify]);
 
   const handleSaveProgress = useCallback((progress: WatchProgress) => {
     setProgressMap((prev) => {
@@ -911,7 +964,7 @@ export default function App() {
       <SearchOverlay
         open={searchOpen}
         items={allKnownItems}
-        liveEnabled={!liveError}
+        liveEnabled={hasLiveApi}
         onClose={() => setSearchOpen(false)}
         onSelect={setDetailsItem}
       />
@@ -921,6 +974,7 @@ export default function App() {
         isFavorite={detailsItem ? favorites.includes(detailsItem.id) : false}
         defaultQuality={settings.defaultQuality}
         progress={detailsItem ? progressMap[detailsItem.id] : undefined}
+        liveApiEnabled={hasLiveApi}
         onClose={() => setDetailsItem(null)}
         onToggleFavorite={handleToggleFavorite}
         onPlayMovie={handlePlayMovie}
@@ -936,6 +990,7 @@ export default function App() {
         onClose={() => setPlaybackTarget(null)}
         onSaveProgress={handleSaveProgress}
         hasNextEpisode={Boolean(nextEpisodeInfo)}
+        liveApiEnabled={hasLiveApi}
         onNextEpisode={() => {
           if (playbackTarget && nextEpisodeInfo) {
             handlePlayEpisode(

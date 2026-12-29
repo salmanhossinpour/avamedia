@@ -77,13 +77,13 @@ const FALLBACK_THEMES: PosterTheme[] = [
   { bgFrom: '#2B181D', bgVia: '#1A1114', bgTo: '#0C090B', accent: '#FB7185', motif: 'arch' },
 ];
 
-export function proxyUpstreamImage(url?: string | null): string | undefined {
+export function proxyUpstreamImage(url?: string | null, useDirect = false): string | undefined {
   const clean = (url || '').trim();
   if (!clean) return undefined;
   try {
     const parsed = new URL(clean);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
-    return apiUrl(`/api/ccloud/image?url=${encodeURIComponent(clean)}`);
+    return useDirect ? clean : apiUrl(`/api/ccloud/image?url=${encodeURIComponent(clean)}`);
   } catch {
     return undefined;
   }
@@ -237,7 +237,12 @@ function parseDurationMinutes(raw?: string | null): number {
   return match ? Number(match[0]) : 45;
 }
 
-export function mapCCloudPosterToMediaItem(raw: CCloudPosterRaw, idx = 0): MediaItem {
+export function mapCCloudPosterToMediaItem(
+  raw: CCloudPosterRaw,
+  idx = 0,
+  options?: { useDirectImages?: boolean }
+): MediaItem {
+  const useDirectImages = Boolean(options?.useDirectImages);
   const isSeries = raw.type === 'serie' || raw.type === 'series';
   const meta = parseCCloudDescription(raw.description);
   const { sources, trailerUrl } = normalizeCCloudSources(raw.sources);
@@ -296,8 +301,8 @@ export function mapCCloudPosterToMediaItem(raw: CCloudPosterRaw, idx = 0): Media
     director: meta.director,
     cast: meta.cast,
     synopsis: meta.synopsis,
-    posterUrl: proxyUpstreamImage(raw.image),
-    backdropUrl: proxyUpstreamImage(raw.cover || raw.image),
+    posterUrl: proxyUpstreamImage(raw.image, useDirectImages),
+    backdropUrl: proxyUpstreamImage(raw.cover || raw.image, useDirectImages),
     posterTheme: theme,
     isTrending: idx < 5,
     status: meta.status,

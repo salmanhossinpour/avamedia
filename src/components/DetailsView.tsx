@@ -25,6 +25,7 @@ interface DetailsViewProps {
   isFavorite: boolean;
   defaultQuality: VideoQuality;
   progress?: WatchProgress;
+  liveApiEnabled?: boolean;
   onClose: () => void;
   onToggleFavorite: (item: MediaItem) => void;
   onPlayMovie: (item: MediaItem, preferredSource?: MediaSource) => void;
@@ -38,6 +39,7 @@ export function DetailsView({
   isFavorite,
   defaultQuality,
   progress,
+  liveApiEnabled = true,
   onClose,
   onToggleFavorite,
   onPlayMovie,
@@ -63,9 +65,10 @@ export function DetailsView({
     setIsLoadingSeasons(false);
   }, [item, defaultQuality]);
 
-  // Lazy-load live seasons & episodes for CCloud series
+  // Lazy-load live seasons & episodes for CCloud series when backend API is available
   useEffect(() => {
     if (!item || item.type !== 'series') return;
+    if (!liveApiEnabled) return;
     if (item.sourceOrigin !== 'ccloud' || !item.remoteId) return;
     if (item.seasons && item.seasons.length > 0) return;
 
@@ -90,7 +93,7 @@ export function DetailsView({
     return () => {
       active = false;
     };
-  }, [item, retrySeasonToken]);
+  }, [item, retrySeasonToken, liveApiEnabled]);
 
   useEffect(() => {
     if (!item) return;
@@ -565,7 +568,9 @@ export function DetailsView({
                   </div>
                 ) : (
                   <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
-                    هنوز قسمتی برای این فصل ثبت نشده است.
+                    {liveApiEnabled
+                      ? 'هنوز قسمتی برای این فصل ثبت نشده است.'
+                      : 'فصل‌ها و قسمت‌های این سریال هنوز در نسخه استاتیک بارگذاری نشده‌اند. برای دریافت لحظه‌ای کل آرشیو، بک‌اند API را متصل کنید.'}
                   </p>
                 )}
               </div>

@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main, master]
+  schedule:
+    # Refresh static CCloud catalog snapshot every 12 hours when CCLOUD_API_KEY secret is configured
+    - cron: '0 */12 * * *'
   workflow_dispatch:
 
 permissions:
@@ -28,6 +31,13 @@ jobs:
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Refresh live catalog snapshot (when CCLOUD_API_KEY secret is set)
+        env:
+          CCLOUD_PRIMARY_HOST: ${{ vars.CCLOUD_PRIMARY_HOST }}
+          CCLOUD_FALLBACK_HOST: ${{ vars.CCLOUD_FALLBACK_HOST }}
+          CCLOUD_API_KEY: ${{ secrets.CCLOUD_API_KEY }}
+        run: npx tsx scripts/build-snapshot.ts
 
       - name: Type check
         run: npm run lint

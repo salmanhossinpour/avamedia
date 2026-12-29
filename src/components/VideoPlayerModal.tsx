@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Hls from 'hls.js';
-import { apiUrl } from '../config/api';
+import { apiUrl, isStaticOnlyHost } from '../config/api';
 import {
   Captions,
   Copy,
@@ -49,6 +49,7 @@ interface VideoPlayerModalProps {
   onSaveProgress: (progress: WatchProgress) => void;
   onNextEpisode?: () => void;
   hasNextEpisode?: boolean;
+  liveApiEnabled?: boolean;
   onNotify: (message: string, tone?: 'success' | 'info') => void;
 }
 
@@ -82,6 +83,7 @@ export function VideoPlayerModal({
   onSaveProgress,
   onNextEpisode,
   hasNextEpisode = false,
+  liveApiEnabled = true,
   onNotify,
 }: VideoPlayerModalProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -205,6 +207,7 @@ export function VideoPlayerModal({
     }
 
     const rawUrl = activeSource.url;
+    const canUseServerProxy = liveApiEnabled && !isStaticOnlyHost();
     const shouldUseProxy = !useDirectMode && isProxyableCCloudUrl(rawUrl) && !isHlsUrl(rawUrl);
 
     const attachDirectUrl = (playUrl: string) => {
@@ -236,6 +239,19 @@ export function VideoPlayerModal({
     };
 
     if (shouldUseProxy) {
+      if (!canUseServerProxy) {
+        setProbeStatusText(null);
+        setIsBuffering(false);
+        setIsGeoBlocked(true);
+        setErrorText(
+          'پخش مستقیم لینک‌های HTTP/MKV در نسخه استاتیک (GitHub Pages) محدود است؛ از دکمه‌های زیر برای تماشا یا دانلود مستقیم استفاده کنید.'
+        );
+        return () => {
+          cancelled = true;
+          probeController.abort();
+        };
+      }
+
       setProbeStatusText('در حال بررسی دسترسی به سرور پخش...');
       fetch(apiUrl(`/api/ccloud/stream-probe?url=${encodeURIComponent(rawUrl)}`), {
         signal: probeController.signal,
@@ -274,7 +290,7 @@ export function VideoPlayerModal({
         hlsRef.current = null;
       }
     };
-  }, [target, activeSource, retryToken, useDirectMode]);
+  }, [target, activeSource, retryToken, useDirectMode, liveApiEnabled]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -633,25 +649,42 @@ export function VideoPlayerModal({
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>کپی لینک</span>
                 </button>
-                {activeSource && isProxyableCCloudUrl(activeSource.url) && (
+                {activeSource &&
+                  isProxyableCCloudUrl(activeSource.url) &&
+                  (liveApiEnabled && !isStaticOnlyHost() ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseDirectMode((prev) => !prev);
+                        setRetryToken((t) => t + 1);
+                      }}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-amber-400 hover:bg-amber-500/10"
+                    >
+                      <span>{useDirectMode ? 'تلاش با پراکسی سرور' : 'تلاش مستقیم در مرورگر'}</span>
+                    </button>
+                  ) : (
+                    !useDirectMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseDirectMode(true);
+                          setRetryToken((t) => t + 1);
+                        }}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-amber-400 hover:bg-amber-500/10"
+                      >
+                        <span>تلاش مستقیم در مرورگر</span>
+                      </button>
+                    )
+                  ))}
+                {((liveApiEnabled && !isStaticOnlyHost()) || useDirectMode) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setUseDirectMode((prev) => !prev);
-                      setRetryToken((t) => t + 1);
-                    }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-amber-400 hover:bg-amber-500/10"
+                    onClick={() => setRetryToken((t) => t + 1)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white"
                   >
-                    <span>{useDirectMode ? 'تلاش با پراکسی سرور' : 'تلاش مستقیم در مرورگر'}</span>
+                    <span>تلاش مجدد</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setRetryToken((t) => t + 1)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-white"
-                >
-                  <span>تلاش مجدد</span>
-                </button>
                 <button
                   type="button"
                   onClick={handleClose}

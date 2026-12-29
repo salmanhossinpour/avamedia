@@ -54,8 +54,8 @@ NODE_ENV=production npm start
 3. از بخش **Actions** منتظر بمانید تا `Deploy to GitHub Pages` سبز شود و لینک سایت شما نمایش داده شود.
 
 > **نکته مهم درباره GitHub Pages:** هاست GitHub Pages فقط فایل‌های استاتیک (HTML/CSS/JS) را اجرا می‌کند و نمی‌تواند سرور Node.js (`server.ts`) یا `ffmpeg` را اجرا کند.
-> - **بدون بک‌اند جداگانه:** سایت با طراحی کامل و آرشیو پیش‌فرض داخلی بالا می‌آید.
-> - **با بک‌اند زنده (پیشنهادی):** این مخزن را با `Dockerfile` روی یک سرویس Node/Docker (مثل Render، Railway، Fly.io یا VPS) بالا بیاورید و آدرس آن را در مخزن گیتهاب در مسیر **Settings → Secrets and variables → Actions → Variables** با نام `VITE_API_BASE_URL` ثبت کنید؛ سپس Workflow را دوباره اجرا کنید تا آرشیو زنده و جستجو روی GitHub Pages هم فعال شوند.
+> - **بدون بک‌اند جداگانه (پیش‌فرض فعال):** فایل آماده `public/data/ccloud-snapshot.json` شامل آرشیو واقعی فیلم‌ها و سریال‌ها به‌صورت مستقیم بارگذاری می‌شود (بدون خطای `404`). برای تازه‌سازی خودکار هر ۱۲ ساعت، می‌توانید کلید `CCLOUD_API_KEY` را در **Settings → Secrets and variables → Actions → Secrets** مخزن ثبت کنید.
+> - **با بک‌اند زنده (پیشنهادی برای جستجوی کامل و پراکسی FFmpeg):** این مخزن را با `Dockerfile` روی یک سرویس Node/Docker (مثل Render، Railway، Fly.io یا VPS) بالا بیاورید و آدرس آن را در مخزن گیتهاب در مسیر **Settings → Secrets and variables → Actions → Variables** با نام `VITE_API_BASE_URL` ثبت کنید؛ سپس Workflow را دوباره اجرا کنید تا آرشیو زنده و جستجو روی GitHub Pages هم فعال شوند.
 
 ## دیپلوی با Docker (شامل FFmpeg آماده)
 

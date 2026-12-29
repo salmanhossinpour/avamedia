@@ -18,3 +18,14 @@ export function apiUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${API_BASE_URL}${normalizedPath}`;
 }
+
+/**
+ * Detects static-only hosts (such as GitHub Pages) when no external backend
+ * URL is configured, avoiding noisy 404 requests to /api/ccloud/*.
+ */
+export function isStaticOnlyHost(): boolean {
+  if (API_BASE_URL) return false;
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith('.github.io') || host.endsWith('.pages.dev');
+}
