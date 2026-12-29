@@ -189,10 +189,27 @@ export function isHlsUrl(url: string): boolean {
   return /\.m3u8(\?.*)?$/i.test(url.trim());
 }
 
+export function isMixedContentUrl(rawUrl: string, pageProtocol?: string): boolean {
+  const proto =
+    pageProtocol ?? (typeof window !== 'undefined' ? window.location.protocol : '');
+  if (proto !== 'https:') return false;
+  try {
+    return new URL(rawUrl).protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export function buildExternalPlayerLink(url: string, method: ExternalPlayerMethod): string {
   const cleanUrl = url.trim();
   if (method === 'vlc') {
     return `vlc://${cleanUrl}`;
+  }
+  if (method === 'potplayer') {
+    return `potplayer://${cleanUrl}`;
+  }
+  if (method === 'mxplayer') {
+    return `intent:${cleanUrl}#Intent;package=com.mxtech.videoplayer.ad;type=video/*;end`;
   }
   if (method === 'adm') {
     return `intent:${cleanUrl}#Intent;package=com.dv.adm;end`;

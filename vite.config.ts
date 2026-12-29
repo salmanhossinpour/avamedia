@@ -26,6 +26,11 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const moviWasmSrc = path.resolve(__dirname, 'node_modules/movi-player/dist/movi.wasm');
+          const moviWasmDst = path.resolve(distDir, 'movi.wasm');
+          if (fs.existsSync(distDir) && fs.existsSync(moviWasmSrc)) {
+            fs.copyFileSync(moviWasmSrc, moviWasmDst);
+          }
         },
       },
     ],

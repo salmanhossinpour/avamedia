@@ -8,6 +8,7 @@ import {
   findActiveCue,
   formatDuration,
   isHlsUrl,
+  isMixedContentUrl,
   isValidCatalogPayload,
   parseSubtitleText,
   searchCatalog,
@@ -155,15 +156,30 @@ test('validateStreamUrl rejects unsafe schemes and detects HLS', () => {
   assert.equal(isHlsUrl('https://cdn.example.com/movie.mp4'), false);
 });
 
-test('buildExternalPlayerLink creates VLC and ADM links', () => {
+test('buildExternalPlayerLink creates VLC, PotPlayer, MX Player, and ADM links', () => {
   assert.equal(
     buildExternalPlayerLink('https://example.com/v.mp4', 'vlc'),
     'vlc://https://example.com/v.mp4'
   );
   assert.equal(
+    buildExternalPlayerLink('https://example.com/v.mp4', 'potplayer'),
+    'potplayer://https://example.com/v.mp4'
+  );
+  assert.equal(
+    buildExternalPlayerLink('https://example.com/v.mp4', 'mxplayer'),
+    'intent:https://example.com/v.mp4#Intent;package=com.mxtech.videoplayer.ad;type=video/*;end'
+  );
+  assert.equal(
     buildExternalPlayerLink('https://example.com/v.mp4', 'adm'),
     'intent:https://example.com/v.mp4#Intent;package=com.dv.adm;end'
   );
+});
+
+test('isMixedContentUrl detects http video URLs on https pages', () => {
+  assert.equal(isMixedContentUrl('http://cdn.example.com/a.mkv', 'https:'), true);
+  assert.equal(isMixedContentUrl('https://cdn.example.com/a.mkv', 'https:'), false);
+  assert.equal(isMixedContentUrl('http://cdn.example.com/a.mkv', 'http:'), false);
+  assert.equal(isMixedContentUrl('invalid-url', 'https:'), false);
 });
 
 test('selectPreferredSource selects matching quality or falls back', () => {

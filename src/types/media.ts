@@ -10,7 +10,7 @@ export type AccentColor = 'amber' | 'ocean' | 'emerald' | 'crimson';
 
 export type SubtitleBorderStyle = 'none' | 'shadow' | 'outline';
 
-export type ExternalPlayerMethod = 'direct' | 'vlc' | 'adm';
+export type ExternalPlayerMethod = 'direct' | 'vlc' | 'potplayer' | 'mxplayer' | 'adm';
 
 export type SortOption = 'trending' | 'newest' | 'rating' | 'year';
 
