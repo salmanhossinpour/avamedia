@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import Hls from 'hls.js';
+import { apiUrl } from '../config/api';
 import {
   Captions,
   Copy,
@@ -236,7 +237,7 @@ export function VideoPlayerModal({
 
     if (shouldUseProxy) {
       setProbeStatusText('در حال بررسی دسترسی به سرور پخش...');
-      fetch(`/api/ccloud/stream-probe?url=${encodeURIComponent(rawUrl)}`, {
+      fetch(apiUrl(`/api/ccloud/stream-probe?url=${encodeURIComponent(rawUrl)}`), {
         signal: probeController.signal,
       })
         .then(async (res) => {
@@ -251,7 +252,7 @@ export function VideoPlayerModal({
             );
             return;
           }
-          const proxyUrl = `/api/ccloud/stream?url=${encodeURIComponent(rawUrl)}&mode=auto`;
+          const proxyUrl = apiUrl(`/api/ccloud/stream?url=${encodeURIComponent(rawUrl)}&mode=auto`);
           attachDirectUrl(proxyUrl);
         })
         .catch((err: unknown) => {

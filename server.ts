@@ -149,6 +149,29 @@ function handleUpstreamError(res: Response, err: unknown): void {
 const app = express();
 app.disable('x-powered-by');
 
+// Allow cross-origin requests from GitHub Pages or configured frontend origins
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '*').trim();
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  if (ALLOWED_ORIGINS === '*') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  } else if (origin) {
+    const allowList = ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
+    if (allowList.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length, X-Ava-Stream-Mode');
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 // Health check (never exposes credentials)
 app.get('/api/ccloud/health', (_req: Request, res: Response) => {
   res.json({

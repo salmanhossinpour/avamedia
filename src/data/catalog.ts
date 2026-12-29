@@ -80,8 +80,8 @@ export const INITIAL_CATALOG: MediaItem[] = [
     cast: ['آرش راد', 'مهسا تهرانی', 'بهرام افشاری', 'نیلوفر شایگان'],
     synopsis:
       'پس از کشف یک سیگنال تکرارشونده از فراسوی منظومه خورشیدی، معمار و اخترشناس یک رصدخانه کوهستانی در شبی مه‌آلود متوجه می‌شود این پیام نه از آینده، بلکه از حافظه فراموش‌شده زمین مخابره شده است.',
-    posterUrl: '/src/assets/images/hero_observatory_night_1798532994107.jpg',
-    backdropUrl: '/src/assets/images/hero_observatory_night_1798532994107.jpg',
+    posterUrl: './src/assets/images/hero_observatory_night_1798532994107.jpg',
+    backdropUrl: './src/assets/images/hero_observatory_night_1798532994107.jpg',
     posterTheme: {
       bgFrom: '#0F1B2D',
       bgVia: '#182A3E',
@@ -128,8 +128,8 @@ export const INITIAL_CATALOG: MediaItem[] = [
     cast: ['پیمان کریمی', 'سارا نوری', 'فریدون بهرامی'],
     synopsis:
       'سفر جاده‌ای دو برادر در میان تنگه‌های طلایی و جاده‌های خلوت کویر مرکزی برای رساندن یک نامه قدیمی پیش از پایان تابستان؛ سفری که خاطرات ناگفته کودکی‌شان را زنده می‌کند.',
-    posterUrl: '/src/assets/images/poster_desert_horizon_1798532994650.jpg',
-    backdropUrl: '/src/assets/images/poster_desert_horizon_1798532994650.jpg',
+    posterUrl: './src/assets/images/poster_desert_horizon_1798532994650.jpg',
+    backdropUrl: './src/assets/images/poster_desert_horizon_1798532994650.jpg',
     posterTheme: {
       bgFrom: '#4A2B18',
       bgVia: '#221C1D',
@@ -172,8 +172,8 @@ export const INITIAL_CATALOG: MediaItem[] = [
     cast: ['النا رادمهر', 'توماس برگر', 'امیر صابری', 'مایا لیند'],
     synopsis:
       'وقتی یک کشتی تحقیقاتی متروکه در مه غلیظ صبحگاهی کنار یک فانوس دریایی قدیمی پیدا می‌شود، یک بازرس ساحلی مجبور به بازگشایی پرونده‌ای می‌شود که بیست سال پیش مختومه شده بود.',
-    posterUrl: '/src/assets/images/poster_caspian_noir_1798532994722.jpg',
-    backdropUrl: '/src/assets/images/poster_caspian_noir_1798532994722.jpg',
+    posterUrl: './src/assets/images/poster_caspian_noir_1798532994722.jpg',
+    backdropUrl: './src/assets/images/poster_caspian_noir_1798532994722.jpg',
     posterTheme: {
       bgFrom: '#1C2A2E',
       bgVia: '#111A1E',
@@ -336,8 +336,8 @@ export const INITIAL_CATALOG: MediaItem[] = [
     cast: ['حامد شریفی', 'ترلان کاظمی', 'رضا قاسمی'],
     synopsis:
       'در یک شب بارانی در دالان‌های تاریخی بازار، کارآگاه قدیمی که تنها یک هفته تا بازنشستگی فاصله دارد، به دنبال یک ساعت‌ساز مرموز می‌گردد که زمان تمام ساعت‌های شهر را متوقف کرده است.',
-    posterUrl: '/src/assets/images/poster_clockwork_alley_1798532995776.jpg',
-    backdropUrl: '/src/assets/images/poster_clockwork_alley_1798532995776.jpg',
+    posterUrl: './src/assets/images/poster_clockwork_alley_1798532995776.jpg',
+    backdropUrl: './src/assets/images/poster_clockwork_alley_1798532995776.jpg',
     posterTheme: {
       bgFrom: '#1C2230',
       bgVia: '#151519',
@@ -378,8 +378,8 @@ export const INITIAL_CATALOG: MediaItem[] = [
     cast: ['دیوید لارسن', 'مینا فرهادی', 'الکس چن', 'رزا مارتینز'],
     synopsis:
       'خدمه یک سفینه اکتشافی در مدار یک سیاره یخی حلقه‌دار، پس از قطع کامل ارتباط با زمین باید با استفاده از منابع محدود خود مسیر بازگشت را طراحی کنند.',
-    posterUrl: '/src/assets/images/poster_stellar_voyage_1798532995789.jpg',
-    backdropUrl: '/src/assets/images/poster_stellar_voyage_1798532995789.jpg',
+    posterUrl: './src/assets/images/poster_stellar_voyage_1798532995789.jpg',
+    backdropUrl: './src/assets/images/poster_stellar_voyage_1798532995789.jpg',
     posterTheme: {
       bgFrom: '#0C1118',
       bgVia: '#151B24',
@@ -502,8 +502,8 @@ export const INITIAL_CATALOG: MediaItem[] = [
     cast: ['کلر مارتن', 'مارک وینر', 'سوفی بلان'],
     synopsis:
       'یک نوازنده ویولنسل برای آماده کردن آخرین کنسرت عمرش به تالاری چوبی در دل کوهستان‌های برفی آلپ می‌رود و آنجا با شاگرد قدیمی خود روبه‌رو می‌شود.',
-    posterUrl: '/src/assets/images/poster_alpine_symphony_1798532996433.jpg',
-    backdropUrl: '/src/assets/images/poster_alpine_symphony_1798532996433.jpg',
+    posterUrl: './src/assets/images/poster_alpine_symphony_1798532996433.jpg',
+    backdropUrl: './src/assets/images/poster_alpine_symphony_1798532996433.jpg',
     posterTheme: {
       bgFrom: '#2C231A',
       bgVia: '#1F2429',

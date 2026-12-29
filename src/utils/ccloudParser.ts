@@ -1,3 +1,4 @@
+import { apiUrl } from '../config/api';
 import type {
   Episode,
   LanguageMode,
@@ -82,7 +83,7 @@ export function proxyUpstreamImage(url?: string | null): string | undefined {
   try {
     const parsed = new URL(clean);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
-    return `/api/ccloud/image?url=${encodeURIComponent(clean)}`;
+    return apiUrl(`/api/ccloud/image?url=${encodeURIComponent(clean)}`);
   } catch {
     return undefined;
   }

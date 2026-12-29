@@ -45,6 +45,18 @@ npm run build
 NODE_ENV=production npm start
 ```
 
+## دیپلوی روی GitHub Pages
+
+فایل `.github/workflows/deploy-pages.yml` آماده است تا با هر بار Push به شاخه `main` یا `master` نسخه استاتیک سایت را بسازد و روی **GitHub Pages** منتشر کند:
+
+1. در مخزن گیتهاب به مسیر **Settings → Pages** بروید.
+2. در بخش **Build and deployment → Source** گزینه **GitHub Actions** را انتخاب کنید.
+3. از بخش **Actions** منتظر بمانید تا `Deploy to GitHub Pages` سبز شود و لینک سایت شما نمایش داده شود.
+
+> **نکته مهم درباره GitHub Pages:** هاست GitHub Pages فقط فایل‌های استاتیک (HTML/CSS/JS) را اجرا می‌کند و نمی‌تواند سرور Node.js (`server.ts`) یا `ffmpeg` را اجرا کند.
+> - **بدون بک‌اند جداگانه:** سایت با طراحی کامل و آرشیو پیش‌فرض داخلی بالا می‌آید.
+> - **با بک‌اند زنده (پیشنهادی):** این مخزن را با `Dockerfile` روی یک سرویس Node/Docker (مثل Render، Railway، Fly.io یا VPS) بالا بیاورید و آدرس آن را در مخزن گیتهاب در مسیر **Settings → Secrets and variables → Actions → Variables** با نام `VITE_API_BASE_URL` ثبت کنید؛ سپس Workflow را دوباره اجرا کنید تا آرشیو زنده و جستجو روی GitHub Pages هم فعال شوند.
+
 ## دیپلوی با Docker (شامل FFmpeg آماده)
 
 این مخزن دارای `Dockerfile` آماده با **Node 22 + FFmpeg** است و روی سرویس‌هایی مانند Railway، Render، Fly.io، Coolify یا هر VPS لینوکسی اجرا می‌شود:
