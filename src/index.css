@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ava-accent: #C27B0E;
+  --ava-accent-hover: #A6680A;
+  --ava-accent-contrast: #FFFFFF;
+  --ava-accent-soft: rgba(194, 123, 14, 0.12);
+  --ava-surface: #FFFFFF;
+  --ava-surface-elevated: #F1F2F4;
+  --ava-canvas: #FAFAFB;
+  --ava-border: rgba(9, 9, 11, 0.08);
+  font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.dark {
+  --ava-accent: #F0B43E;
+  --ava-accent-hover: #F5C45E;
+  --ava-accent-contrast: #050506;
+  --ava-accent-soft: rgba(240, 180, 62, 0.14);
+  --ava-surface: #0C0D10;
+  --ava-surface-elevated: #14161B;
+  --ava-canvas: #050506;
+  --ava-border: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-accent="ocean"] {
+  --ava-accent: #0369A1;
+  --ava-accent-hover: #075985;
+  --ava-accent-contrast: #FFFFFF;
+  --ava-accent-soft: rgba(3, 105, 161, 0.14);
+}
+.dark[data-accent="ocean"] {
+  --ava-accent: #38BDF8;
+  --ava-accent-hover: #5CC9FA;
+  --ava-accent-contrast: #0B0D11;
+  --ava-accent-soft: rgba(56, 189, 248, 0.15);
+}
+
+:root[data-accent="emerald"] {
+  --ava-accent: #047857;
+  --ava-accent-hover: #065F46;
+  --ava-accent-contrast: #FFFFFF;
+  --ava-accent-soft: rgba(4, 120, 87, 0.14);
+}
+.dark[data-accent="emerald"] {
+  --ava-accent: #34D399;
+  --ava-accent-hover: #52E0AC;
+  --ava-accent-contrast: #0B0D11;
+  --ava-accent-soft: rgba(52, 211, 153, 0.15);
+}
+
+:root[data-accent="crimson"] {
+  --ava-accent: #BE123C;
+  --ava-accent-hover: #9F1239;
+  --ava-accent-contrast: #FFFFFF;
+  --ava-accent-soft: rgba(190, 18, 60, 0.14);
+}
+.dark[data-accent="crimson"] {
+  --ava-accent: #FB7185;
+  --ava-accent-hover: #FC8B9C;
+  --ava-accent-contrast: #0B0D11;
+  --ava-accent-soft: rgba(251, 113, 133, 0.15);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--ava-canvas);
+}
+
+body {
+  background-color: var(--ava-canvas);
+  overflow-x: clip;
+}
+
+.font-latin {
+  font-family: 'Plus Jakarta Sans', 'Vazirmatn', system-ui, sans-serif;
+}
+
+.font-mono-nums {
+  font-family: 'JetBrains Mono', 'Vazirmatn', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom discreet horizontal scrollbar for media carousels */
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Refined global scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 128, 145, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 128, 145, 0.55);
+}
+
+@keyframes subtle-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: subtle-fade-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

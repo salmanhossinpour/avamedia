@@ -1,0 +1,6 @@
+{
+  "name": "آوا مدیا",
+  "description": "پلتفرم مدرن، سریع، رایگان و بدون تبلیغات پخش آنلاین فیلم و سریال با پشتیبانی کامل از زبان فارسی، زیرنویس سفارشی، انتخاب کیفیت، مدیریت فصل‌ها و قسمت‌ها و لیست علاقه‌مندی‌ها.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

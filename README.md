@@ -1,11 +1,57 @@
-<div align="center">
+# آوا مدیا (Ava Media)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+وب‌اپلیکیشن مدرن، سریع و راست‌به‌چپ (RTL) برای مرور، جستجو، مدیریت علاقه‌مندی‌ها، شخصی‌سازی زیرنویس و پخش/دانلود فیلم و سریال، با پراکسی سروری کش‌شده و قابلیت تبدیل زنده MKV به MP4.
 
-  <h1>Built with AI Studio</h2>
+## ویژگی‌ها
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- رابط کاربری تاریک/روشن الهام‌گرفته از طراحی مدرن فارسی با فونت `Vazirmatn`
+- پراکسی سروری سریع با کش در حافظه و سوییچ خودکار بین سرور اصلی و پشتیبان
+- پراکسی امن استریم ویدیو با پشتیبانی `HTTP Range` و تبدیل زنده `MKV → MP4` از طریق `ffmpeg`
+- جستجوی زنده همراه با نتایج محلی و فیلتر بر اساس ژانر، کشور، سال، زبان و امتیاز IMDb
+- مدیریت فصل‌ها و قسمت‌های سریال، لینک‌های دانلود مستقیم، کپی لینک، `VLC` و `ADM`
+- شخصی‌سازی کامل زیرنویس با پیش‌نمایش زنده و پشتیبانی فایل‌های `SRT` / `VTT`
+- ذخیره علاقه‌مندی‌ها و ادامه تماشا به‌صورت خصوصی در `localStorage` مرورگر
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## اجرا روی سیستم محلی
 
-</div>
+پیش‌نیازها: **Node.js 22.6+** (و اختیاری: `ffmpeg` برای تبدیل زنده فرمت MKV)
+
+```bash
+npm install
+cp .env.example .env
+# مقدار CCLOUD_API_KEY را در فایل .env وارد کنید
+npm run dev
+```
+
+برنامه روی `http://localhost:3000` اجرا می‌شود.
+
+## متغیرهای محیطی (`.env`)
+
+| نام متغیر | توضیح |
+| --- | --- |
+| `PORT` | پورت اجرا (پیش‌فرض: `3000`) |
+| `CCLOUD_PRIMARY_HOST` | آدرس سرور اصلی کاتالوگ (مثال: `https://server-hi-speed-iran.info`) |
+| `CCLOUD_FALLBACK_HOST` | آدرس سرور جایگزین (مثال: `https://hostinnegar.com`) |
+| `CCLOUD_API_KEY` | کلید API سمت سرور (فقط در `.env` یا تنظیمات Secrets هاست قرار گیرد) |
+
+> **نکته امنیتی:** فایل `.env` در `.gitignore` قرار دارد و نباید در گیتهاب کامیت شود.
+
+## ساخت و اجرا در محیط Production
+
+```bash
+npm run lint
+npm test
+npm run build
+NODE_ENV=production npm start
+```
+
+## دیپلوی با Docker (شامل FFmpeg آماده)
+
+این مخزن دارای `Dockerfile` آماده با **Node 22 + FFmpeg** است و روی سرویس‌هایی مانند Railway، Render، Fly.io، Coolify یا هر VPS لینوکسی اجرا می‌شود:
+
+```bash
+docker build -t ava-media .
+docker run -d -p 3000:3000 --env-file .env --name ava-media ava-media
+```
+
+> **نکته مهم درباره پخش آنلاین:** اگر سرورهای دانلود ویدیو روی CDN داخلی ایران قرار داشته باشند، برای پخش مستقیم آنلاین داخل مرورگر از طریق پراکسی FFmpeg بهتر است کانتینر روی یک سرور با دسترسی شبکه به آن CDN میزبانی شود.
